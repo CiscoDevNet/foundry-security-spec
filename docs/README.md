@@ -45,6 +45,11 @@ docs/
 3. [`reference/open-questions-checklist.md`](reference/open-questions-checklist.md)
 4. [`adoption/extension-roles-when.md`](adoption/extension-roles-when.md)
 
+**You are picking a detection rule format for §5.4.**
+
+1. [`worked-examples/example-detection-rule.md`](worked-examples/example-detection-rule.md) — a source-code rule in CodeGuard format.
+2. [`worked-examples/example-alternative-rule-format.md`](worked-examples/example-alternative-rule-format.md) — an agentic-artifact rule in a different format (ATR), as one example of substituting under the §5.4 clarification.
+
 **You are a platform engineer mapping the spec onto your stack.**
 
 1. [`architecture/role-interactions.md`](architecture/role-interactions.md)
