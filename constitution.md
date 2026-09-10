@@ -9,7 +9,7 @@ Downstream re-check      : spec.md ✓  README.md ✓  principle-fr-matrix.md �
 Follow-up TODOs  : none
 Last sync        : 2026-09-10
 ═══════════════════════════════════════════════════════
-This block is regenerated on every constitution change; do not hand-edit below the rule.
+This block is regenerated on every constitution change and on spec changes that require downstream re-validation; do not hand-edit below the rule.
 -->
 
 # Foundry Constitution
