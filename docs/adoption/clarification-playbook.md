@@ -41,8 +41,9 @@ The seed describes the *contract* each integration must satisfy. Your answer nam
 
 ### §11.2 LLM provider
 
-- Good: "Provider X via internal gateway Y; rate limits are exposed via response headers."
+- Good: "Provider X via internal gateway Y; rate limits are exposed via response headers; requests enforce a maximum output allowance; responses report input/output/cached/reasoning tokens; versioned rate cards are stored with accounting events."
 - Anti: "Multi-provider, we'll abstract over them." (Principle V — the provider is the rate arbiter — gets harder, not easier, behind an abstraction.)
+- Anti: "Use the provider's current pricing page for all estimates." (Historical settled cost must not change when rates change.)
 
 ### §11.3 Datastore
 

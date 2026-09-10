@@ -2,7 +2,7 @@
 
 **An open specification for agentic AI security evaluation, from Cisco.**
 
-[![Status](https://img.shields.io/badge/Status-Seed_v0.1.0-orange.svg)](CHANGELOG.md)
+[![Status](https://img.shields.io/badge/Status-Seed_v0.2.0-orange.svg)](CHANGELOG.md)
 
 Cisco's Advanced Security Initiatives Group has built and operated an agentic security evaluation internally across several iterations and deployment models, and along the way accumulated a long list of design decisions that turned out to matter and a longer list that turned out not to.
 
@@ -205,5 +205,4 @@ Foundry is released by Cisco Systems, Inc. It distills the design of internal se
 Original authors of the spec and constitution:
 - Theo Morales (@kh0rvus)
 - John Allbritten (@jallbrit) 
-
 

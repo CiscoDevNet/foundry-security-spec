@@ -26,11 +26,11 @@ A condensed quick-card version (one row per term, fewer terms) is at [`docs/refe
 | **Detection rule** | A reusable, versioned check for one vulnerability class, applied by the Detector to each function in scope. The rule corpus is an artifact independent of the agent code. |
 | **Rule-gap** | A record that an exploratory finding was confirmed `true-positive` and no detection rule would have produced it; the input to growing the rule corpus. See FR-042. |
 | **Coverage** | The degree to which the evaluation goals have been credibly attempted. |
-| **Yield** | Severity-weighted confirmed findings per unit of spend, measured over a trailing window. |
+| **Yield** | Severity-weighted confirmed findings per unit of settled spend, measured over a deterministic trailing spend window. |
 | **Work queue** | The shared, ordered list of tasks agents claim from. See [`spec.md` §8](spec.md#8-coordination-substrate). |
 | **Finding store** | The durable, fingerprint-indexed record of every finding at every lifecycle stage; internal, queryable by every role. Distinct from the issue tracker. |
 | **Coverage log** | The append-only record of which (area × technique) pairs the fleet has attempted; an audit trail, not a stop-list. See FR-046. |
-| **Budget governor** | The substrate component that tracks spend, runtime, and trailing yield against operator caps and signals the Orchestrator to halt. See [`spec.md` §9.3–§9.4](spec.md#93-budget). |
+| **Budget governor** | The substrate component that atomically reserves and settles model-call cost, tracks active runtime and trailing yield against operator caps, and signals the Orchestrator to halt. See [`spec.md` §9.3–§9.4](spec.md#93-budget). |
 | **Help request** | An operator-filed issue asking the fleet to perform a specific action; resolved by the Orchestrator's conversational facet. See FR-015. |
 | **Operator message** | An agent-authored, asynchronous, one-way note to the operator (blocker, request, feedback, or informational), deduplicated across the fleet. The agent→operator counterpart of a help request. See FR-102a. |
 | **Proof-of-concept (PoC)** | A self-contained, runnable artifact that demonstrates a finding's headline impact against the testbed. See FR-063. |

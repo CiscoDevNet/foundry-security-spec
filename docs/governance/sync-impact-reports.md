@@ -102,7 +102,21 @@ If any check fails, the PR is not ready.
 
 These are preserved here as a navigable history. Git is authoritative; this archive is for convenience.
 
-### 0.1.0 → 0.2.0 (current as of writing — see `constitution.md`)
+### Spec 0.1.0 → 0.2.0 (current as of 2026-09-10 — constitution unchanged)
+
+```
+Version change   : constitution 0.2.0 unchanged; spec 0.1.0 → 0.2.0  [MINOR: budget semantics strengthened]
+Principles       : V, VI, XI unchanged and re-validated against FR-112a, FR-113, FR-115, FR-116a
+Sections changed : spec §1.6–§1.7, §3.2–§3.3, §4.4–§4.5, §5.1, §9.3–§9.4, §11.2, §12
+Templates needing update : n/a
+Downstream re-check      : spec.md ✓  README.md ✓  principle-fr-matrix.md ✓  plan.md n/a  tasks.md n/a
+Follow-up TODOs  : none
+Last sync        : 2026-09-10
+```
+
+**Why:** FR-011, FR-112–FR-116, and FR-128 previously allowed concurrent calls to overshoot a hard spend cap and left independent implementations free to compute different accounting totals, restart behavior, and trailing windows from the same events. The amendment adds atomic reservation, idempotent settlement and stopping, active-runtime semantics, immutable rate-card attribution, deterministic spend-window boundaries, and explicit hot-reload/reset behavior while preserving Principles V, VI, and XI.
+
+### Constitution 0.1.0 → 0.2.0 (archived 2026-05-04)
 
 ```
 Version change   : 0.1.0 → 0.2.0  [MINOR: III scope narrowed]
@@ -118,7 +132,7 @@ Last sync        : 2026-05-04
 
 ### Future entries
 
-When the constitution next changes, a new entry appears here, *above* the current entry, dated and tier-tagged. The constitution itself shows only the most recent block; this archive carries the trail.
+When the report is next regenerated for a constitution change or a spec change that forces downstream re-validation, a new entry appears here, *above* the current entry, dated and tier-tagged. The constitution itself shows only the most recent block; this archive carries the trail.
 
 ## See also
 

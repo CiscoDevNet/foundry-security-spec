@@ -1,13 +1,13 @@
 <!--
 SYNC IMPACT REPORT — maintained by /speckit.constitution
 ═══════════════════════════════════════════════════════
-Version change   : 0.1.0 → 0.2.0  [MINOR: III scope narrowed]
-Principles       : III narrowed (work-reclamation only; session rotation per FR-118 carved out)
-Sections changed : III
+Version change   : constitution 0.2.0 unchanged; spec 0.1.0 → 0.2.0  [MINOR: budget semantics strengthened]
+Principles       : V, VI, XI unchanged and re-validated against FR-112a, FR-113, FR-115, FR-116a
+Sections changed : spec §1.6–§1.7, §3.2–§3.3, §4.4–§4.5, §5.1, §9.3–§9.4, §11.2, §12
 Templates needing update : n/a
-Downstream re-check      : spec.md FR-005, FR-118 ✓  README.md ✓  plan.md n/a  tasks.md n/a
+Downstream re-check      : spec.md ✓  README.md ✓  principle-fr-matrix.md ✓  plan.md n/a  tasks.md n/a
 Follow-up TODOs  : none
-Last sync        : 2026-05-04
+Last sync        : 2026-09-10
 ═══════════════════════════════════════════════════════
 This block is regenerated on every constitution change; do not hand-edit below the rule.
 -->

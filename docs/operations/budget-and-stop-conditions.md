@@ -12,51 +12,101 @@ The conjunction "yield low AND coverage complete AND minimum runtime AND trailin
 
 The Orchestrator must track and surface:
 
-- [ ] Cumulative LLM spend across all runs of an evaluation, in currency.
-- [ ] Cumulative wall-clock runtime across all runs.
+- [ ] Cumulative settled LLM spend across all runs of an evaluation, in currency.
+- [ ] Outstanding cost reservations for admitted calls that have not settled.
+- [ ] Cumulative active wall-clock runtime across all runs, excluding operator-requested pauses and without multiplying time by fleet width.
 - [ ] Per-call cost attribution (FR-113), including which fraction is provider-reported vs estimated.
+- [ ] Whether spend admission is open or closed and the durable reason for the latest stop decision.
 
 ### Cost attribution
 
 For every model call, record:
 
-- Role (`detector`, `triager`, etc.).
+- Stable local call id; provider request id when one is available.
+- Role (`detector`, `triager`, etc.) and agent instance.
 - Tool name (if applicable).
-- Provider (in case you have multiple — though Principle V cautions against multi-provider abstraction).
-- Token count (input, output).
-- Reported cost OR estimated cost from token rates.
+- Provider and model (in case you have multiple — though Principle V cautions against multi-provider abstraction).
+- Request, completion, or failure timestamps and outcome.
+- Token count by category when reported (input, output, cached input, reasoning).
+- Immutable rate-card identity and reserved maximum cost.
+- Reported cost OR estimated settled cost from token rates.
 - Whether reported or estimated.
 
-The "fraction estimated" surfacing requirement (FR-113) exists because internal estimates drift from provider invoices. Surfacing the fraction lets operators sanity-check.
+Record a separately billed retry as a new call. Make ingestion idempotent on the local call id so replaying one accounting event cannot charge the evaluation twice.
+
+The "fraction estimated" surfacing requirement (FR-113) exists because internal estimates drift from provider invoices. Compute it by currency value — `estimated settled cost / total settled cost` — rather than by number of calls. A thousand cheap estimated calls should not obscure one expensive provider-reported call, or vice versa.
+
+### Admission, reservation, and settlement
+
+A check performed only after provider calls return is not a hard spend ceiling in a concurrent fleet. Every spend-creating call therefore passes through one atomic admission path:
+
+```text
+admit(call_id, maximum_cost):
+  transaction:
+    return prior result if call_id already exists
+    deny if admission is closed
+    deny if cap is set and settled + reserved + maximum_cost > cap
+    persist reservation(call_id, maximum_cost, rate_card_id)
+    reserved += maximum_cost
+  dispatch provider call
+
+settle(call_id, actual_or_estimated_cost):
+  transaction:
+    return prior result if call_id is already settled
+    reserved -= reservation(call_id)
+    settled += actual_or_estimated_cost
+    persist settlement exactly once
+    if actual_or_estimated_cost > reservation(call_id):
+      close admission and surface a degraded-state discrepancy
+```
+
+The maximum is computed from the complete request, including its maximum output-token allowance, every billable token category, and an immutable snapshot of the applicable provider/model rates. If the spend cap is unset, the same ledger path records and settles the reservation but does not reject for insufficient budget.
+
+Reservation is budget admission, not rate governance. It answers “has the operator authorized enough total spend for this call?” It does not answer “how fast may we call the provider?” and therefore does not conflict with Principle V or FR-105.
+
+### Active runtime
+
+Runtime is elapsed evaluation time, not aggregate agent-process time:
+
+- Start or resume advances the active-runtime clock.
+- An operator-requested pause freezes it.
+- Ten agents running concurrently for one hour add one hour, not ten.
+- Restarting a run continues the same evaluation's cumulative clock unless the operator explicitly resets it.
+- Reaching the runtime cap closes spend admission and begins shutdown within one governor polling interval; already-reserved calls still settle.
 
 ### Budget caps
 
 - [ ] Cap configurable for both spend and runtime ([FR-112](../../spec.md#93-budget)).
 - [ ] Default unset (unlimited) ([FR-114](../../spec.md#93-budget)).
 - [ ] Pre-flight warning when both are unset ([FR-114](../../spec.md#93-budget)).
-- [ ] Hard halt when either is exceeded.
+- [ ] Atomic denial before a new call would reserve beyond the spend cap ([FR-112a](../../spec.md#93-budget)).
+- [ ] Spend admission closes and shutdown begins when either cap is reached.
 
 ### Refusing a re-run after a hit cap
 
-[FR-011](../../spec.md#51-orchestrator): the Orchestrator MUST refuse to start a new evaluation run if a previous run hit a hard budget cap and the cap has not been raised. The error message must say which cap and how to reset.
+[FR-011](../../spec.md#51-orchestrator): the Orchestrator MUST refuse to start a new evaluation run after a hard-cap stop unless the exhausted cap has been raised enough to admit work or the operator explicitly resets the corresponding cumulative accounting. The error message must identify the cap, show current settled/reserved spend or active runtime, and say how to raise or reset it.
 
-This is to prevent the operator from blindly restarting a runaway run.
+This prevents the operator from blindly restarting a runaway run while preserving an explicit, auditable recovery path.
 
 ---
 
 ## Yield definition (§9.4)
 
-[FR-115](../../spec.md#94-yield-auto-stop): trailing yield = severity-weighted, exploited-multiplied confirmed findings divided by spend, over a trailing spend window.
+[FR-115](../../spec.md#94-yield-auto-stop): trailing yield = severity-weighted, exploited-multiplied confirmed findings divided by settled spend, over a trailing spend window.
 
 ```
 yield(t) = ΣᵢweightedSeverity(findingᵢ) × exploitedMultiplier(findingᵢ)
                                   ÷
-                          spend in last W
+                  settled spend in trailing window W
 ```
 
 Where:
 
-- The sum runs over confirmed findings whose `true-positive` confirmation timestamp falls in the trailing window.
+- The accounting events are ordered chronologically by settlement timestamp, with a durable sequence id breaking ties.
+- The window is the newest suffix whose spend is at least `W` and would be below `W` if its oldest event were removed.
+- The sum runs over confirmed findings whose `true-positive` confirmation timestamp falls between the oldest included event's settlement timestamp and now.
+- Before cumulative settled spend reaches `W`, the window is not full and yield cannot trigger auto-stop.
+- Because calls are indivisible, the denominator may exceed `W` by the oldest included call's cost; consumers must use that actual denominator.
 - `weightedSeverity` follows a geometric scale (FR-117 rationale): roughly 3.15× per tier, calibrated against multi-year bug-bounty payout ratios.
 - `exploitedMultiplier` is 2× for findings with `exploited=true`.
 
@@ -138,6 +188,25 @@ Eight hours in. Yield 0.04 (just under threshold). Coverage 95% complete (a few 
 
 ---
 
+## Stop transition and hot reload
+
+Every hard-cap or low-yield decision uses one idempotent state transition:
+
+1. Atomically close admission of new spend-creating calls.
+2. Persist one stop reason and a snapshot of settled spend, reservations, active runtime, coverage, and yield.
+3. Signal the Orchestrator to drain.
+4. Allow already-reserved calls to settle; do not admit cleanup calls that create new LLM spend.
+5. Perform bounded non-LLM cleanup, release claims, and stop.
+
+Budget hot reload keeps the same accounting history:
+
+- Lowering a spend cap below `settled + reserved`, or a runtime cap below active runtime, invokes the stop transition immediately.
+- Raising the cap that caused the prior hard stop clears the FR-011 restart block.
+- Removing a cap makes that dimension unlimited but does not erase what was consumed.
+- Resetting cumulative accounting is a separate explicit operator action and must be durably recorded.
+
+---
+
 ## Yield-window and minimum-runtime tuning
 
 ### Trailing window
@@ -190,7 +259,24 @@ Forbidden:
 | Setting coverage-complete to suppress auto-stop. | Defeats the conjunction; reproduces the failure Principle VI exists for. |
 | Linear severity scale. | Low-severity volume dominates yield economically. |
 | Per-call cost without role attribution. | Cannot identify where spend is going (FR-123 violated). |
+| Checking the spend cap only after calls return. | Concurrent in-flight calls can overshoot the supposed hard ceiling. |
+| Counting calls rather than using idempotent call ids. | Retries and replayed events can charge the same work twice. |
+| Treating runtime as the sum of agent runtimes. | Increasing fleet width burns a time budget faster without increasing elapsed evaluation time. |
+| Recomputing historical estimates with today's prices. | Identical accounting history changes when a provider updates its rates. |
 | Pre-throttling LLM calls below provider limit "to control budget". | Forbidden — Principle V. Use the budget cap, not the rate cap, to control spend. |
+
+## Conformance cases
+
+| Case | Required assertion |
+|---|---|
+| Twenty calls concurrently request reservations whose sum exceeds the remaining cap. | The serialized admitted reservations fit within the cap; every denied call is rejected before provider dispatch. |
+| The same settlement event is delivered twice. | Settled spend changes once. |
+| A retry is separately billed by the provider. | The retry has a distinct local call id and both billable attempts appear once. |
+| The evaluation is paused for one hour. | Active runtime does not advance during the pause. |
+| Ten agents run for one hour. | Active runtime advances by one hour, not ten. |
+| Two consumers replay the same ordered accounting and finding events. | Both select the same trailing suffix and compute the same yield. |
+| A cap is lowered below settled spend plus reservations. | Admission closes immediately, one stop reason is persisted, and repeated checks do not create additional stop records. |
+| A cap is raised after a cap-triggered stop. | FR-011's restart block clears while cumulative accounting remains unchanged. |
 
 ## See also
 

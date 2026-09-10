@@ -40,9 +40,13 @@ The Operator dashboard MUST show, at minimum:
 
 ### Budget against caps
 
-- [ ] LLM spend consumed (USD or local equivalent).
-- [ ] Wall-clock runtime consumed.
+- [ ] Settled LLM spend consumed (USD or local equivalent).
+- [ ] Outstanding reserved spend for admitted calls.
+- [ ] Active wall-clock runtime consumed, excluding operator-requested pauses.
 - [ ] Caps (configured value).
+- [ ] Spend admission state (open / closed) and durable stop reason when closed.
+- [ ] Provider-reported vs estimated settled cost, with the estimated fraction weighted by currency value.
+- [ ] Reservation discrepancies where a provider-reported charge exceeded its reserved maximum.
 
 **Source:** the budget governor ([§9.3](../../spec.md#93-budget)).
 
@@ -51,6 +55,7 @@ The Operator dashboard MUST show, at minimum:
 - [ ] Yield value (severity-weighted findings per spend).
 - [ ] Configured threshold.
 - [ ] Coverage-complete flag (the conjunction prerequisite).
+- [ ] Whether the trailing spend window is full, its actual settled-spend denominator, and its oldest included event.
 
 **Source:** [§9.4 / FR-115–FR-117](../../spec.md#94-yield-auto-stop). Display the threshold as a horizontal line on the yield chart so operators can see proximity.
 
@@ -88,18 +93,20 @@ The Operator dashboard MUST show, at minimum:
 ## Cost & token rollups (FR-123)
 
 - [ ] Per-role cost.
-- [ ] Per-role token usage.
+- [ ] Per-role token usage, separated into input, output, cached-input, and reasoning categories where reported.
+- [ ] Rate-card identity and reported/estimated status for every settled call.
 - [ ] Tool-usage histogram.
 - [ ] Granularity sufficient for an operator (or Self-Improver) to identify where spend is going.
 
 **Implementation patterns:**
 
-- Tags / labels on every LLM call: `role`, `instance`, `tool`, `target`. Aggregate on the dashboard.
+- Tags / labels on every LLM call: `call_id`, `role`, `instance`, `tool`, `target`, `provider`, `model`, `rate_card_id`. Aggregate on the dashboard.
 - Daily / weekly cost reports filed automatically into the operator's tracker if budget approaching cap.
 
 ## Dashboard / source-of-truth coherence (FR-124)
 
 - [ ] The status query (FR-008) and the dashboard agree with each other and with the substrate's actual contents.
+- [ ] Settled spend, reserved spend, active runtime, admission state, and stop reason come from the same authoritative accounting view.
 
 **This is the single most-important invariant in observability.** A dashboard that reads a stale or differently-computed view of the substrate produces operator decisions based on fiction.
 

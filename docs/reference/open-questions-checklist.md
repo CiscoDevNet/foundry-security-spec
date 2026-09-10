@@ -60,7 +60,7 @@ For deeper guidance on each, see [`../adoption/clarification-playbook.md`](../ad
 - [ ] **§9.1 / §11.6** — Sandbox enforcement mechanism (gateway, host firewall, security groups, network policy, runtime isolation, etc.).
 - [ ] **§10** — Dashboard delivery mechanism (web UI, terminal, static, panels on existing observability stack).
 - [ ] **§11.1** — VCS host & issue tracker.
-- [ ] **§11.2** — LLM provider, models, tiering.
+- [ ] **§11.2** — LLM provider, models, tiering, billable token categories/direct cost, and immutable rate-card source.
 - [ ] **§11.3** — Datastore.
 - [ ] **§11.5** — Deployment topology; single- vs multi-tenant.
 - [ ] **§11.7** — Authentication model to VCS/tracker.

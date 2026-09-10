@@ -182,6 +182,35 @@ provider_call(args) -> result
 
 ---
 
+## Budget governance contract (§9.3–§9.4)
+
+```text
+budget.admit(call_id, maximum_cost, rate_card_id) -> reservation | DENIED
+budget.settle(call_id, billable_cost, reported_or_estimated) -> accounting_event
+budget.snapshot() -> {settled, reserved, active_runtime, admission_state, stop_reason}
+budget.evaluate_yield(window_size) -> {full, boundary, spend, points, yield}
+budget.stop(reason) -> persisted_stop                         # idempotent
+```
+
+### Required guarantees
+
+| Guarantee | FR(s) | Principle |
+|---|---|---|
+| Concurrent admission cannot reserve more than the remaining operator-authored spend cap. | FR-112a | XI |
+| Settlement and stop transitions are idempotent. | FR-113, FR-116a | XI |
+| Rate-card identity is immutable for each reservation and settlement. | FR-112a, FR-113 | — |
+| Budget admission does not impose a provider-rate or concurrency ceiling while authorized spend remains. | FR-112a, FR-105 | V |
+| Every consumer derives the trailing window from the same ordered settled-event stream. | FR-115, FR-124 | VI, XI |
+
+### Anti-patterns
+
+- Read remaining budget, release the lock, then write a reservation — concurrent agents can all spend the same remainder.
+- Dispatch before reservation commits — a denied call has already incurred cost.
+- Recompute old settlements from the current provider price sheet — historical totals change under the operator.
+- Use the budget path to cap calls per second — that is rate governance and contradicts Principle V.
+
+---
+
 ## Putting it together
 
 A reasonable substrate implementation is:

@@ -30,7 +30,7 @@ Spec link: [`spec.md` §5.1 Orchestrator](../../spec.md#51-orchestrator)
 | **FR-008** | The Orchestrator MUST expose a status query that reports, for each agent: role, instance index, alive/dead, current claim if any, last heartbeat age, restart count. (US-2) |
 | **FR-009** | The Orchestrator MUST hot-reload changes to fleet composition (role counts) from configuration without a full restart, reconciling by spawning shortfall and gracefully draining... |
 | **FR-010** | The Orchestrator SHOULD pre-flight check external dependencies (LLM provider reachable, issue tracker credentials valid, testbed reachable if configured) and report all failures... |
-| **FR-011** | The Orchestrator MUST refuse to start a new evaluation run if a previous run hit a hard budget cap and the cap has not been raised, with a message stating which cap and how to r... |
+| **FR-011** | Refuse restart after a hard-cap stop until the exhausted cap is raised enough to admit work or its cumulative accounting is explicitly reset; report current usage and recovery steps. |
 | **FR-012** | The Orchestrator MUST NOT itself perform detection, triage, validation, or reporting. |
 | **FR-013** | The Orchestrator MUST answer free-form operator questions about evaluation state, grounded in the actual substrate contents (not the model's general knowledge), citing the recor... |
 | **FR-014** | The Orchestrator MUST accept operator-submitted tasks and place them on the work queue at the operator's chosen priority. (US-12) |
@@ -289,8 +289,9 @@ Spec link: [`spec.md` §9.3 Budget](../../spec.md#93-budget)
 
 | FR | Summary |
 |---|---|
-| **FR-112** | The Orchestrator MUST track cumulative LLM spend (in currency) and cumulative wall-clock runtime across all runs of an evaluation, halting the fleet when either exceeds an opera... |
-| **FR-113** | Spend tracking MUST account for every model call by every role. Where the provider does not report cost directly, the system MUST estimate from token counts and configured rates... |
+| **FR-112** | Track cumulative settled spend, outstanding reservations, and active evaluation runtime across runs; invoke the stop transition when settled spend or active runtime reaches its cap. |
+| **FR-112a** | Atomically reserve a model call's conservative maximum cost before provider dispatch, deny calls that do not fit, and settle each reservation exactly once. |
+| **FR-113** | Record every model-call attempt as a durable, idempotent accounting event with attribution, token categories, immutable pricing identity, reservation, settlement, and reported/estimated status. |
 | **FR-114** | Budget caps default to unset (unlimited). The pre-flight check (FR-010) SHOULD warn when both are unset. |
 
 ## §9.4 Yield auto-stop
@@ -299,8 +300,9 @@ Spec link: [`spec.md` §9.4 Yield auto-stop](../../spec.md#94-yield-auto-stop)
 
 | FR | Summary |
 |---|---|
-| **FR-115** | The system MUST compute trailing yield: confirmed findings, weighted by severity and by `exploited` status, divided by spend, over a trailing spend window. |
+| **FR-115** | Compute trailing yield over a deterministic chronological suffix of settled accounting events, using its actual settled spend and confirmed findings within its time boundary. |
 | **FR-116** | The Orchestrator MUST halt the fleet when trailing yield falls below an operator-set threshold (US-4), but ONLY when all of: (a) at least one full trailing window of spend has a... |
+| **FR-116a** | Atomically close spend admission on stop, settle already-reserved calls, permit only bounded non-LLM cleanup, and persist one idempotent stop reason and budget snapshot. |
 | **FR-117** | Severity weights, the exploited multiplier, the trailing window size, the minimum runtime, and the threshold MUST be operator-configurable. The seed does not prescribe values. |
 
 ## §9.5 Agent lifecycle limits
@@ -334,7 +336,7 @@ Spec link: [`spec.md` §12. Configuration Model](../../spec.md#12-configuration-
 |---|---|
 | **FR-126** | The configuration MUST be a single document (or a single directory treated as one) under version control alongside the evaluation's outputs. |
 | **FR-127** | Secrets (API keys, tokens, testbed credentials) MUST NOT be stored in the configuration document. The configuration references them; a separate non-version-controlled mechanism... |
-| **FR-128** | The Orchestrator MUST hot-reload `budget` and `rules` changes at runtime, in addition to the `fleet` hot-reload required by FR-009. |
+| **FR-128** | Hot-reload budget and rules; immediately stop when a lowered cap is already exhausted, clear the matching restart block when raised, and never reset accounting implicitly. |
 | **FR-128a** | Changes to `target`, `sandbox`, and `integrations` MAY require a restart. |
 | **FR-129** | A configuration with unfilled required fields MUST fail FR-001 validation with a message naming each missing field. |
 

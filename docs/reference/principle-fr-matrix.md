@@ -23,13 +23,13 @@ If this matrix and the spec disagree, the spec wins; this page is updated.
 | II | [Surface Only What Survives](../../constitution.md#ii-surface-only-what-survives) | FR-044, FR-057, FR-079 | FR-042 (rule-gap), FR-045 (dedup), FR-078 (publish true-positive reports), FR-086 (retain rejected), FR-090–FR-091 (fingerprint), FR-092 (label set) | OK |
 | III | [Liveness By Heartbeat, Never By Clock](../../constitution.md#iii-liveness-by-heartbeat-never-by-clock) | FR-005, FR-100, FR-101 | FR-007 (crash-loop backoff), FR-118 (session rotation, *not* liveness) | OK |
 | IV | [Claims Are Atomic And Mortal](../../constitution.md#iv-claims-are-atomic-and-mortal) | FR-095, FR-096 | FR-097 (auto-block on N releases), FR-098 (operator-/agent-writable), FR-099 (stable ids) | OK |
-| V | [The Provider Is The Rate Arbiter](../../constitution.md#v-the-provider-is-the-rate-arbiter) | FR-105, FR-106 | FR-113 (cost/token tracking) | OK |
-| VI | [Coverage Before Yield](../../constitution.md#vi-coverage-before-yield) | FR-115, FR-116, FR-117 | FR-067–FR-071 (Coverage-Guide), FR-114 (default unset) | OK |
+| V | [The Provider Is The Rate Arbiter](../../constitution.md#v-the-provider-is-the-rate-arbiter) | FR-105, FR-106 | FR-112a (operator-budget admission), FR-113 (cost/token tracking) | OK |
+| VI | [Coverage Before Yield](../../constitution.md#vi-coverage-before-yield) | FR-115, FR-116, FR-117 | FR-067–FR-071 (Coverage-Guide), FR-114 (default unset), FR-116a (atomic stop transition) | OK |
 | VII | [Exploited Means Demonstrated](../../constitution.md#vii-exploited-means-demonstrated) | FR-060, FR-061, FR-089 | FR-062–FR-064 (Validator behavior) | OK |
 | VIII | [Fingerprints Are Stable Under Edit](../../constitution.md#viii-fingerprints-are-stable-under-edit) | FR-090, FR-091 | FR-045 (dedup keys on fingerprint), FR-080 (Reporter dedup), FR-058 (cross-run inheritance) | OK |
 | IX | [Sandbox By Infrastructure, Not By Prompt](../../constitution.md#ix-sandbox-by-infrastructure-not-by-prompt) | FR-107, FR-108 | FR-109 (operator informed of pivot points), FR-110, FR-111 (hard rules as defense-in-depth) | OK |
 | X | [The Operator Outranks Every Agent](../../constitution.md#x-the-operator-outranks-every-agent) | FR-014, FR-016, FR-018, FR-102 | FR-013 (grounded answers), FR-015 (help requests), FR-110, FR-119a (no busywork) | OK |
-| XI | [Persist Atomically](../../constitution.md#xi-persist-atomically) | FR-106a | FR-025 (Indexer instance), FR-074 (Coverage-Guide checklist instance) | OK |
+| XI | [Persist Atomically](../../constitution.md#xi-persist-atomically) | FR-106a | FR-025 (Indexer instance), FR-074 (Coverage-Guide checklist instance), FR-112a/FR-113 (budget reservation and settlement), FR-116a (stop transition) | OK |
 
 All eleven principles have at least one Primary FR. **No GAP rows.** Status: matrix passes.
 
@@ -53,11 +53,11 @@ FR-095 (atomicity) and FR-096 (mortality). Both are required; either alone repro
 
 ### V — The Provider Is The Rate Arbiter
 
-FR-105 forbids internal pre-throttling below the provider's actual limit. FR-106 requires shared backoff state across the fleet.
+FR-105 forbids internal pre-throttling below the provider's actual limit. FR-106 requires shared backoff state across the fleet. FR-112a separately admits calls against the operator's total-spend authorization; it does not cap provider throughput while authorized budget remains.
 
 ### VI — Coverage Before Yield
 
-FR-116 is the conjunction (yield low AND coverage complete AND minimum runtime AND trailing window full). FR-115 defines yield. FR-117 makes the parameters operator-configurable.
+FR-116 is the conjunction (yield low AND coverage complete AND minimum runtime AND trailing window full). FR-115 defines a deterministic spend-window calculation. FR-117 makes the parameters operator-configurable, and FR-116a makes the resulting stop transition idempotent.
 
 ### VII — Exploited Means Demonstrated
 
@@ -77,7 +77,7 @@ FR-014 (operator submits tasks at chosen priority), FR-016 (operator steers runn
 
 ### XI — Persist Atomically
 
-FR-106a is the general rule. FR-025 and FR-074 are instances of it (Indexer index, Coverage-Guide checklist). Removing FR-106a would not by itself remove FR-025 / FR-074, but the general rule is required so future persisted artifacts inherit the guarantee.
+FR-106a is the general rule. FR-025 and FR-074 are instances of it (Indexer index, Coverage-Guide checklist); FR-112a, FR-113, and FR-116a apply it to budget admission, settlement, and stopping. Removing FR-106a would not by itself remove these instances, but the general rule is required so future persisted artifacts inherit the guarantee.
 
 ## Procedure: regenerate this matrix
 

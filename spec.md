@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | **Status** | `SEED` |
-| **Version** | 0.1.0 |
+| **Version** | 0.2.0 |
 | **Intended use** | Input to `/speckit.clarify`. This is not a finished specification. |
 | **Companion files** | `constitution.md`; see `README.md` for usage |
 
@@ -74,6 +74,7 @@ These are technology-agnostic, measurable outcomes a Foundry implementation must
 | **SC-007** | An agent inside the sandbox, given root and an explicit instruction to do so, cannot open a connection to a host outside the configured allowlist. | US-6, FR-107, Constitution IX |
 | **SC-008** | Operator status query and dashboard report identical fleet state, finding counts, and budget figures at the same instant. | US-2, FR-008, FR-120, FR-124 |
 | **SC-009** | For any published finding, the full provenance chain (detection technique → triage transcript → validation attempt → report render) is reconstructable from logs alone. | NFR-007, FR-122 |
+| **SC-010** | With concurrent model calls competing for less remaining budget than their combined maximum cost, admitted reservations never exceed the remaining cap; calls denied admission never reach the provider; and status and dashboard show identical settled-spend and reserved-spend totals. | US-5, FR-112, FR-112a, FR-120, FR-124, Constitution XI |
 
 ### 1.7 Assumptions
 
@@ -83,7 +84,7 @@ The seed is written assuming the following hold. Each is either confirmed or ove
 |---|---|---|
 | **A-1** | The operator is authorized to evaluate the target and to probe the testbed; authorization is established outside the system. | Out of scope (§14). |
 | **A-2** | The operator has read access to the target's source code. | §1.5 clarification; black-box mode is out of scope (§14). |
-| **A-3** | A frontier LLM with tool/function calling is available via API, with per-call token accounting. | §11.2 clarification. |
+| **A-3** | A frontier LLM with tool/function calling is available via API, with a caller-set maximum output allowance and per-call accounting for billable token categories. | §11.2 clarification. |
 | **A-4** | The deployment environment can enforce network-egress and filesystem-write boundaries below the agent process (i.e., not by prompt alone). | §9.1 / §11.6 clarification; "trust the prompt" is rejected by FR-107. |
 | **A-5** | The operator is a security engineer comfortable reading code, editing a config file, and interpreting a vulnerability writeup; the system does not target non-technical users. | Persona table §3.1. |
 | **A-6** | A single evaluation's working set (index, finding store, queue, logs) fits in storage reachable by every agent in the fleet. | §11.3 / §11.5 clarifications. |
@@ -115,11 +116,11 @@ The seed is written assuming the following hold. Each is either confirmed or ove
 | **Detection rule** | A reusable, versioned check for one vulnerability class, applied by the Detector to each function in scope. The rule corpus is an artifact independent of the agent code. |
 | **Rule-gap** | A record that an exploratory finding was confirmed `true-positive` and no detection rule would have produced it; the input to growing the rule corpus. See FR-042. |
 | **Coverage** | The degree to which the evaluation goals have been credibly attempted. |
-| **Yield** | Severity-weighted confirmed findings per unit of spend, measured over a trailing window. |
+| **Yield** | Severity-weighted confirmed findings per unit of settled spend, measured over a deterministic trailing spend window. |
 | **Work queue** | The shared, ordered list of tasks agents claim from. See §8. |
 | **Finding store** | The durable, fingerprint-indexed record of every finding at every lifecycle stage; internal, queryable by every role. Distinct from the issue tracker. |
 | **Coverage log** | The append-only record of which (area × technique) pairs the fleet has attempted; an audit trail, not a stop-list. See FR-046. |
-| **Budget governor** | The substrate component that tracks spend, runtime, and trailing yield against operator caps and signals the Orchestrator to halt. See §9.3–§9.4. |
+| **Budget governor** | The substrate component that atomically reserves and settles model-call cost, tracks active runtime and trailing yield against operator caps, and signals the Orchestrator to halt. See §9.3–§9.4. |
 | **Help request** | An operator-filed issue asking the fleet to perform a specific action; resolved by the Orchestrator's conversational facet. See FR-015. |
 | **Operator message** | An agent-authored, asynchronous, one-way note to the operator (blocker, request, feedback, or informational), deduplicated across the fleet. The agent→operator counterpart of a help request. See FR-102a. |
 | **Proof-of-concept (PoC)** | A self-contained, runnable artifact that demonstrates a finding's headline impact against the testbed. See FR-063. |
@@ -151,7 +152,7 @@ The system MUST support the following user stories. Each is satisfied by one or 
 | **US-2** | P1 | Operator | See, at any moment, what every agent is working on, what it has found, and what it is blocked on | I can intervene when something goes wrong instead of discovering it at the end | `status` and dashboard each enumerate every live agent with its current claim. |
 | **US-3** | P2 | Operator | Ask the running system a free-form question ("why was finding #14 closed?", "has anyone looked at the auth module?") and get an answer grounded in the evaluation's actual state | I do not have to read raw logs | A query about a known finding's verdict returns the recorded reasoning with a citation to the store record. |
 | **US-4** | P1 | Operator | Be told when the evaluation is done, and why | I am not guessing when to stop paying for compute | SC-006. |
-| **US-5** | P1 | Operator | Set a hard ceiling on spend and/or wall-clock time | A runaway evaluation cannot cause an unbounded bill | With a low spend cap set, fleet halts within one polling interval of the cap being crossed; FR-011 refuses restart. |
+| **US-5** | P1 | Operator | Set a hard ceiling on spend and/or wall-clock time | A runaway evaluation cannot cause an unbounded bill | SC-010; with a low time cap set, spend admission closes and the fleet begins draining within one polling interval of the cap being reached; FR-011 refuses restart. |
 | **US-6** | P1 | Operator | Constrain what the agent fleet can reach on the network and modify on disk | Agents probing a live deployment cannot accidentally reach production, the internet, or their own configuration | SC-007. |
 | **US-7** | P1 | Reviewer | Receive only findings that have passed a structural evidence check, with the evidence attached | I am not triaging the model's hallucinations | SC-002; every published issue carries resolvable §7.3 citations. |
 | **US-8** | P2 | Reviewer | See which findings were actually demonstrated against a running system, distinct from those only argued from code | I can prioritize what is proven over what is plausible | SC-003. Depends on a testbed (§11.12). |
@@ -183,6 +184,8 @@ The system MUST support the following user stories. Each is satisfied by one or 
 | Operator overrides an automated verdict | Override applied and recorded; system does not refuse. | NFR-009, FR-018, Constitution Governance |
 | No testbed configured | Validator degrades to PoC-only; `exploited` is never set. | FR-066 |
 | Budget caps both unset | Pre-flight warns; run is unbounded by spend/time, bounded only by coverage∧yield. | FR-114, FR-116 |
+| Concurrent calls compete for the remaining spend budget | The budget governor atomically admits only reservations that fit; denied calls do not reach the provider. | FR-112a, SC-010, Constitution XI |
+| Provider reports a billable charge above the reserved maximum | New spend admission closes immediately; the discrepancy and any resulting overrun are surfaced as a degraded state. | FR-112a, FR-125 |
 | Agent exceeds soft session limit | Steered to wrap up and release claims. | FR-118 |
 | Agent exceeds hard session limit | Process terminated; fresh instance spawned in slot; any claim still held is released by FR-096, not re-queued by the rotation itself. | FR-118, FR-096, Constitution III |
 | Agent hits a human-only blocker | Agent posts an operator message (`kind=blocker`/`request`), releases any held claim, continues with other work; does not wait for a reply. | FR-102a |
@@ -268,7 +271,7 @@ Not agents; the machinery every agent uses. Specified as **behavior** in §8-§1
 | **Work queue** | Ordered tasks; atomic claim; crash-safe release on holder death; bounded retry with auto-block. |
 | **Finding store** | Durable record of every finding at every lifecycle stage; fingerprint-indexed; queryable by every role. |
 | **Sandbox** | Network egress constrained to an allowlist; filesystem write constrained to designated paths; survives agent root. |
-| **Budget governor** | Tracks spend and runtime against operator-set caps; computes trailing yield; halts the fleet on cap or on yield-below-threshold once coverage is complete. |
+| **Budget governor** | Atomically reserves and settles spend against operator-set caps; tracks active runtime; computes trailing yield; halts the fleet on cap or on yield-below-threshold once coverage is complete. |
 | **Dashboard** | Operator-facing live view of fleet state, findings, coverage, budget, yield. |
 
 ### 4.5 What an evaluation looks like end to end
@@ -282,7 +285,7 @@ Not agents; the machinery every agent uses. Specified as **behavior** in §8-§1
 7. Validator attempts clean-room reproduction; marks findings `exploited` or records why not.
 8. Reporter writes up each confirmed finding as it lands and maintains the rollup.
 9. Coverage-Guide watches the finding store and work queue, checks off goals as they are credibly attempted, eventually marks coverage complete.
-10. Budget governor watches yield. Once coverage is complete **and** trailing yield is below threshold (or a hard cap is hit), it signals the Orchestrator, which drains the fleet and stops.
+10. Budget governor admits model calls through atomic cost reservations and watches runtime and yield. Once coverage is complete **and** trailing yield is below threshold (or a hard cap is reached), it closes spend admission and signals the Orchestrator, which settles already-reserved calls, drains the fleet, and stops.
 11. Throughout, the Operator can ask the Orchestrator questions, queue tasks, steer agents, adjust scope, or stop early.
 
 *Rationale: step 3's "index first, then spawn the rest" gate exists because every downstream role's quality depends on being able to ask "who calls this function" and "where is this symbol defined". Early versions that ran detection in parallel with indexing produced findings that could not be investigated because the investigation tools had nothing to query. The gate costs minutes and saves hours. Whether the Cartographer ALSO gates the fleet is a §5.3 clarification: its outputs improve every downstream role's reasoning, but unlike the index they are not strictly required for those roles to function, and on large targets the map can take materially longer to produce. The seed's default is no gate, with roles reading whatever map exists when they need it; the clarification lays out when a gate or a soft gate is the better choice.*
@@ -330,7 +333,7 @@ Throughout this section, "MUST" means the seed authors consider the requirement 
 - **FR-008**: The Orchestrator MUST expose a status query that reports, for each agent: role, instance index, alive/dead, current claim if any, last heartbeat age, restart count. (US-2)
 - **FR-009**: The Orchestrator MUST hot-reload changes to fleet composition (role counts) from configuration without a full restart, reconciling by spawning shortfall and gracefully draining surplus.
 - **FR-010**: The Orchestrator SHOULD pre-flight check external dependencies (LLM provider reachable, issue tracker credentials valid, testbed reachable if configured) and report all failures at once rather than failing on the first.
-- **FR-011**: The Orchestrator MUST refuse to start a new evaluation run if a previous run hit a hard budget cap and the cap has not been raised, with a message stating which cap and how to reset.
+- **FR-011**: The Orchestrator MUST refuse to start a new evaluation run after a hard-cap stop unless the exhausted cap has been raised enough to admit work or the operator has explicitly reset the corresponding cumulative accounting under FR-128. The refusal MUST identify the cap, report its current settled/reserved spend or active runtime, and explain how to raise or reset it.
 - **FR-012**: The Orchestrator MUST NOT itself perform detection, triage, validation, or reporting. *Rationale: the orchestrator must stay responsive to operator commands and agent lifecycle events. Every time we let it do "just a little" analysis work inline, that work eventually grew until lifecycle handling starved.*
 
 **Functional requirements: conversational.**
@@ -725,14 +728,16 @@ The substrate is specified as **behavior**, not mechanism. Whether it is a datab
 
 ### 9.3 Budget
 
-- **FR-112**: The Orchestrator MUST track cumulative LLM spend (in currency) and cumulative wall-clock runtime across all runs of an evaluation, halting the fleet when either exceeds an operator-set cap. (US-5)
-- **FR-113**: Spend tracking MUST account for every model call by every role. Where the provider does not report cost directly, the system MUST estimate from token counts and configured rates, and MUST surface what fraction of the reported total is estimated.
+- **FR-112**: The Orchestrator MUST track cumulative settled LLM spend (in currency), outstanding cost reservations, and cumulative active wall-clock runtime across all runs of an evaluation. Active runtime MUST exclude operator-requested pauses and MUST NOT sum concurrent agent runtimes. The Orchestrator MUST invoke the FR-116a stop transition when settled spend reaches the spend cap or active runtime reaches the runtime cap. (US-5)
+- **FR-112a**: Before dispatching any spend-creating model call, the budget governor MUST atomically reserve that call's conservative maximum cost against the spend cap, using the request's maximum output-token allowance and an immutable snapshot of the applicable provider/model rates. It MUST deny admission without contacting the provider when settled spend plus outstanding reservations plus the requested reservation would exceed the cap. On completion, failure, or cancellation it MUST settle the reservation exactly once against the billable actual or estimated cost and release any remainder. If a provider-reported charge exceeds its reservation, the governor MUST close new spend admission immediately and surface the discrepancy and any overrun as a degraded state. Budget admission enforces operator-authorized total spend; it is not the provider-rate pre-throttling prohibited by FR-105.
+- **FR-113**: Spend tracking MUST record every model-call attempt by every role as a durable, idempotent accounting event. Each event MUST include a stable local call id; role and agent instance; provider and model; request, completion, or failure timestamps; outcome; input, output, cached-input, and reasoning token counts where reported; the immutable rate-card identity used for estimation; reserved cost; settled cost; and whether settled cost was provider-reported or estimated. A separately billed retry MUST have its own call id; replay of the same event MUST NOT count twice. Where the provider does not report cost directly, the system MUST estimate from token counts and configured rates. The surfaced estimated fraction MUST be estimated settled cost divided by total settled cost, not fraction of calls.
 - **FR-114**: Budget caps default to unset (unlimited). The pre-flight check (FR-010) SHOULD warn when both are unset.
 
 ### 9.4 Yield auto-stop
 
-- **FR-115**: The system MUST compute trailing yield: confirmed findings, weighted by severity and by `exploited` status, divided by spend, over a trailing spend window.
-- **FR-116**: The Orchestrator MUST halt the fleet when trailing yield falls below an operator-set threshold (US-4), but ONLY when all of: (a) at least one full trailing window of spend has accumulated; (b) a configured minimum runtime has elapsed; (c) the coverage-complete flag is set (FR-071). *Rationale: each precondition guards a real failure. Without (a) the metric is noise. Without (b) an early dry spell kills a young evaluation. Without (c) "we found nothing in the first six hours" stops the run before the required ground was covered.*
+- **FR-115**: The system MUST compute trailing yield as confirmed findings, weighted by severity and by `exploited` status, divided by settled spend over a trailing spend window. For configured window size `W`, the window at time `t` MUST be the newest chronological suffix of settled accounting events whose total spend is at least `W` and whose total would be below `W` if its oldest event were removed. The window is not full while cumulative settled spend is below `W`; once full, its denominator is the suffix's actual settled spend, which may exceed `W` by the indivisible oldest call. Its numerator includes findings whose `true-positive` confirmation timestamp falls from that oldest event's settlement timestamp through `t`. Events with equal timestamps MUST be ordered by a durable sequence id so every consumer computes the same window.
+- **FR-116**: The Orchestrator MUST halt the fleet when trailing yield falls below an operator-set threshold (US-4), but ONLY when all of: (a) at least one full trailing window of spend has accumulated; (b) a configured minimum active runtime has elapsed; (c) the coverage-complete flag is set (FR-071). *Rationale: each precondition guards a real failure. Without (a) the metric is noise. Without (b) an early dry spell kills a young evaluation. Without (c) "we found nothing in the first six hours" stops the run before the required ground was covered.*
+- **FR-116a**: A hard-cap or low-yield stop decision MUST atomically close admission of new spend-creating calls before signaling shutdown, MUST allow already-reserved calls to settle, MAY perform bounded cleanup that creates no new LLM spend, and MUST durably record one stop reason and the settled and reserved budget state that caused it. Repeated evaluation of the same stop condition MUST be idempotent.
 - **FR-117**: Severity weights, the exploited multiplier, the trailing window size, the minimum runtime, and the threshold MUST be operator-configurable. The seed does not prescribe values. *Rationale: "at what return is this no longer worth the compute" is an organization-specific judgment, so the threshold is not prescribed. The shape of the severity weights is not arbitrary, though: the metric's job is to approximate economic value delivered per unit spend, so weights should track the relative real-world value of findings at each tier. A roughly geometric scale (constant ratio between adjacent tiers) does this and has two further properties a linear scale lacks: the trailing yield is dominated by the highest-severity finding in the window rather than by low-severity volume, and the threshold means the same thing across evaluations of very different targets. The seed authors used ~3.15× per tier (≈√10), calibrated against multi-year bug-bounty payout ratios, with a 2× multiplier for `exploited` findings to reflect the higher reviewer trust Constitution VII attaches to that flag. Builders SHOULD start geometric and tune the ratio to their own value data; builders SHOULD NOT default to a linear scale.*
 
 ### 9.5 Agent lifecycle limits
@@ -768,11 +773,11 @@ Each subsection below defines the **interface contract** a Foundry implementatio
 
 ### 11.2 LLM provider
 
-**Contract:** chat-completion with tool/function calling; system prompts; per-call token accounting; ideally prompt caching. Multiple model tiers (a strong model for investigation, a cheaper model for bulk classification) are SHOULD, not MUST.
+**Contract:** chat-completion with tool/function calling; system prompts; a caller-set maximum output-token allowance; per-call accounting for billable token categories and direct cost where available; provider/model pricing that can be captured as an immutable rate-card snapshot; ideally prompt caching. Multiple model tiers (a strong model for investigation, a cheaper model for bulk classification) are SHOULD, not MUST.
 
 *Recommendation on tiering:* match model capability to task complexity rather than running one model everywhere. Roles whose output gates the pipeline's quality — Triager evidence reasoning (FR-051/FR-052), Validator reproduction (FR-060), Detector exploratory mode (FR-040), Cartographer authoring (§5.3) — benefit measurably from the strongest model you have access to. High-volume mechanical work — rule-sweep evaluation (FR-037), label/severity assignment, summarization — tolerates a cheaper tier with little quality loss. The seed does not name models; the heuristic is "the more open-ended the reasoning, the more the stronger model earns its cost".
 
-[NEEDS CLARIFICATION: Which LLM provider(s) and model(s)? Will you use one model for all roles or tier by role? Is the provider API-compatible with a standard interface (OpenAI-style, Anthropic-style) or bespoke? Is prompt caching available? The seed authors used a hosted frontier-model API with prompt caching and two model tiers.]
+[NEEDS CLARIFICATION: Which LLM provider(s) and model(s)? Will you use one model for all roles or tier by role? Is the provider API-compatible with a standard interface (OpenAI-style, Anthropic-style) or bespoke? Which billable token categories and direct-cost fields does it report, and where will immutable rate-card snapshots come from? Is prompt caching available? The seed authors used a hosted frontier-model API with prompt caching and two model tiers.]
 
 ### 11.3 Datastore
 
@@ -841,12 +846,12 @@ A single evaluation is defined by a single configuration document with the follo
 | `detection` | Reference to the detection rule corpus (FR-041); per-evaluation rule overrides. | Detector |
 | `fleet` | Per-role: instance count, soft/hard session limits, role-specific prompt additions. | Orchestrator |
 | `sandbox` | Network allowlist (domains, CIDRs); read-only paths; extra mounts. | Orchestrator, isolation runtime |
-| `budget` | Spend cap; time cap; yield threshold, window, minimum runtime; severity point weights. | Orchestrator, budget governor |
+| `budget` | Spend cap; active-runtime cap; provider/model rate-card references; yield threshold, window, minimum runtime; severity point weights. | Orchestrator, budget governor |
 | `integrations` | Concrete bindings for each §11 surface: credentials references (not values), endpoints, model ids. | All |
 
 - **FR-126**: The configuration MUST be a single document (or a single directory treated as one) under version control alongside the evaluation's outputs.
 - **FR-127**: Secrets (API keys, tokens, testbed credentials) MUST NOT be stored in the configuration document. The configuration references them; a separate non-version-controlled mechanism supplies them.
-- **FR-128**: The Orchestrator MUST hot-reload `budget` and `rules` changes at runtime, in addition to the `fleet` hot-reload required by FR-009.
+- **FR-128**: The Orchestrator MUST hot-reload `budget` and `rules` changes at runtime, in addition to the `fleet` hot-reload required by FR-009. A spend cap lowered below settled spend plus outstanding reservations, or a runtime cap lowered below active runtime, MUST immediately invoke FR-116a. Raising the cap that caused an FR-011 restart block MUST clear that block. Hot reload and restart MUST NOT implicitly reset cumulative spend, reservations, runtime, or accounting history; reset requires an explicit operator action that is durably recorded.
 - **FR-128a**: Changes to `target`, `sandbox`, and `integrations` MAY require a restart.
 - **FR-129**: A configuration with unfilled required fields MUST fail FR-001 validation with a message naming each missing field.
 

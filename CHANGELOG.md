@@ -23,7 +23,8 @@ When either changes at MINOR or above, a new entry below records the diff and th
 
 ### Changed
 
-- *(none — all additions are net-new docs that cite, but do not modify, the canonical artifacts.)*
+- `spec.md` 0.1.0 → 0.2.0 — make budget enforcement concurrency-safe and accounting deterministic (FR-011, FR-112, FR-112a, FR-113, FR-115, FR-116, FR-116a, FR-128; [#45](https://github.com/CiscoDevNet/foundry-security-spec/issues/45)).
+- Budget operations, observability, substrate-contract, glossary, and reference documentation updated for atomic cost reservation, idempotent settlement, active-runtime semantics, deterministic trailing windows, and hot-reload/stop behavior.
 
 ### Removed
 

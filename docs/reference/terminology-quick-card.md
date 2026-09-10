@@ -48,9 +48,9 @@ Operator ──► Orchestrator ──► Substrate ──► Roles (8 core, 5 e
 | **Work queue** | Shared, ordered list of tasks agents claim from (atomic, mortal). |
 | **Finding store** | Durable, fingerprint-indexed record of every finding. Internal, distinct from the issue tracker. |
 | **Coverage log** | Append-only audit trail of (area × technique) pairs attempted. |
-| **Budget governor** | Tracks spend, runtime, and trailing yield against operator caps. |
+| **Budget governor** | Atomically reserves and settles model-call cost; tracks active runtime and trailing yield against operator caps. |
 | **Coverage** | Degree to which evaluation goals were credibly attempted. |
-| **Yield** | Severity-weighted confirmed findings per unit spend, over a trailing window. |
+| **Yield** | Severity-weighted confirmed findings per unit settled spend, over a deterministic trailing spend window. |
 | **Claim** | Exclusive, crash-safe hold on a unit of work. |
 | **Heartbeat** | Liveness signal an agent emits on its own execution lane. |
 

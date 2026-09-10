@@ -39,7 +39,9 @@ Required capabilities the spec assumes:
 
 - The provider's responses include rate-limit headers or equivalent backoff signals.
 - Calls support timeouts at the call layer (separately from agent liveness).
-- Token usage / cost is observable for budget enforcement (FR-112, FR-113).
+- Every request supports a maximum output-token allowance so its conservative maximum cost can be reserved before dispatch (FR-112a).
+- Token usage is observable by billable category; direct cost is preferable when the provider reports it (FR-113).
+- Provider/model pricing can be captured as an immutable rate-card snapshot rather than a mutable “current price”.
 
 ## §11.3 Datastore
 
@@ -53,6 +55,8 @@ Constraint: Principle XI — persist atomically. The finding store must never be
 | Object stores (S3 etc.) | Acceptable for blobs, never for the live finding store unless you layer transactions on top. |
 
 **Anti-pattern:** "delete old, write new" persistence flows. Always write new, then atomically rename or commit (see [`spec.md` §8.6](../../spec.md#86-atomic-persistence)).
+
+The same transaction boundary must protect budget admission: checking remaining spend and writing the reservation are one operation. A datastore that can atomically claim work but cannot atomically reserve budget does not satisfy FR-112a for a concurrent fleet.
 
 ## §11.4 Vector search
 
